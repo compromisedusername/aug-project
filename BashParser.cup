@@ -5,26 +5,26 @@ import java.util.stream.*;
 
 
 parser code {:
-    private Integer lastStatusCode = 0;
-    private void setStatus(int code){
+    static private Integer lastStatusCode = 0;
+    static private void setStatus(int code){
     lastStatusCode = code;
     }
-    private int getStatus(){return lastStatusCode;}
-    private final Map<String, String> files = new HashMap<>();
+    static private int getStatus(){return lastStatusCode;}
+    static private final Map<String, String> files = new HashMap<>();
 
-    private int countNewlines(String s){
+    static private int countNewlines(String s){
       int c = 0;
       for (int i = 0 ; i < s.length(); i++){
         if (s.charAt(i) == '\n') c++;
       }
       return c;
     }
-    private void writeFile(String name, String content, boolean append){
+    static private void writeFile(String name, String content, boolean append){
       if(append) files.put(name, files.getOrDefault(name, "") + content);
      else files.put(name, content);
     }
 
-    private String readFile(String name){
+    static private String readFile(String name){
       if(!files.containsKey(name)){
         System.err.println("No such file: " + name);
         setStatus(1);
@@ -34,9 +34,55 @@ parser code {:
       return files.get(name);
     }
 
-:};
+    static private String runCommand(Command c, String input){
 
-action code {:
+switch(c.name){
+    case "echo":
+      return String.join(" ", c.args) + "\n";
+
+    case "cat": {
+      StringBuilder out = new StringBuilder();
+      for(String a: c.args) out.append(readFile(a));
+      return out.toString();
+    }
+
+    case "wc": {
+      if(c.args.isEmpty()){
+        return Integer.toString(countNewlines(input)) + "\n";
+      } else {
+        StringBuilder out = new StringBuilder();
+        for(String a: c.args){
+          out.append(Integer.toString(countNewlines(readFile(a)))).append("\n");
+        }
+        return out.toString();
+      }
+    }
+
+    case "grep": {
+      if(c.args.size() != 1){
+        System.err.println("grep: expected 1 argument");
+        setStatus(2);
+        System.err.flush();
+        return "";
+      }
+      String pat = c.args.get(0);
+      StringBuilder out = new StringBuilder();
+      String[] lines = input.split("\n", -1);
+      for(String line: lines){
+        if(line.contains(pat)) out.append(line).append("\n");
+      }
+      return out.toString();
+    }
+
+    case "ls":
+      return files.keySet().stream().collect(Collectors.joining("\n")) + "\n";
+  }
+
+  throw new Error("Unknown command: " + c.name);
+
+    }
+
+
   static class Redir {
     final boolean enabled;
     final boolean append;
@@ -53,10 +99,28 @@ action code {:
     Command(String name){this.name = name; this.args = new ArrayList<String>();}
   }
 
+  static interface Instruction  {
+     String run(String input);
+  }
+  static class Single implements Instruction {
+    final Command command;
+    Single(Command command){this.command = command;}
+    public String run(String input){return runCommand(command, input);}
+  }
+  static class Pipe implements Instruction {
+    final Command command;
+    final Instruction instruction;
+    Pipe(Command command, Instruction instruction){this.command = command; this.instruction = instruction;}
+    public String run(String input){return runCommand(command, instruction.run(input));}
+  }
+
 :};
+
 terminal ECHO, CAT, WC, LS;
+terminal GREP;
 terminal SEMI, NEWLINE;
 terminal REDIR, REDIR_APPEND;
+terminal PIPE;
 
 
 terminal String WORD;
@@ -71,6 +135,8 @@ non terminal Redir redir;
 non terminal ArrayList<String> args;
 non terminal String arg;
 non terminal Object sep;
+non terminal Instruction instr;
+
 
 start with script;
 
@@ -80,27 +146,19 @@ script ::=
       | /* empty */
       ;
 
+instr ::= command:c {: RESULT = new Single(c); :}
+      |
+      instr:i PIPE command:c {: RESULT = new Pipe(c,i); :}
+      ;
+
+
 stmt ::=
-    command:c redir:r sep
+    instr:i redir:r sep
     {:
     setStatus(0);
 
-    String out = "";
-      if(c.name.equals("echo")){
-      for(String arg: c.args)
-        out += arg + " " ;
-      out += "\n";
-      }else if(c.name.equals("cat")){
-      for(String arg: c.args)
-        out += readFile(arg);
-      }else if(c.name.equals("wc")){
-      for(String arg: c.args)
-        out += Integer.toString(countNewlines(readFile(arg))) + "\n";
-      }else if(c.name.equals("ls")){
-        out = files.keySet().stream().collect(Collectors.joining("\n")) + "\n";
-      }else {
-        throw new Error("Unknown command: " + c.name);
-      }
+    String out = i.run("");
+
       if(r.enabled){
         writeFile(r.file, out, r.append);
       }else{
@@ -126,12 +184,14 @@ command ::=
         | CAT args:a {:RESULT = new Command("cat", a); :}
         | WC args:a {:RESULT = new Command("wc", a); :}
         | LS {: RESULT = new Command("ls"); :}
+        | GREP args:a {: RESULT = new Command("grep", a); :}
         ;
 
 args ::=
      /* empty */ {: RESULT = new ArrayList<String>(); :}
     | args:a arg:x {: a.add(x); RESULT = a; :}
     ;
+
 arg ::=
     WORD:w {: RESULT = w; :}
     | STRING:s {: RESULT = s; :}

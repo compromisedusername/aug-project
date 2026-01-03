@@ -44,6 +44,9 @@ import java.util.function.Function;
 "cat" {return new Symbol(sym.CAT);}
 "wc" {return new Symbol(sym.WC);}
 "ls" {return new Symbol(sym.LS);}
+/* R4 */
+"|" {return new Symbol(sym.PIPE);}
+"grep" {return new Symbol(sym.GREP);}
 
 
 /* --word--  */
@@ -65,13 +68,13 @@ import java.util.function.Function;
   return new Symbol(sym.STRING, sb.toString());
 }
 
+<STRING>\\n {sb.append('\n');}
 /* escape \" */
-<STRING>\\[A-Za-z1-9.-]+ {sb.append(yytext());}
+<STRING>\\[A-Za-z1-9.-] {sb.append(yytext());}
 <STRING>\\\\ {sb.append('\\');}
 
 <STRING>\\\" {sb.append('"');}
 
-<STRING>\\n {sb.append('\n');}
 
 /* all but '"', '\' */
 <STRING>[^\"\\]+ {sb.append(yytext());}
@@ -79,7 +82,6 @@ import java.util.function.Function;
 
 /* R2 */
 "$?" {return new Symbol(sym.LAST_STATUS_CODE);}
-
 
 
 
