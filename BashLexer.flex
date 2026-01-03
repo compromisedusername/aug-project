@@ -30,6 +30,7 @@ import java.util.function.Function;
 "echo" {return new Symbol(sym.ECHO);}
 "cat" {return new Symbol(sym.CAT);}
 "wc" {return new Symbol(sym.WC);}
+"ls" {return new Symbol(sym.LS);}
 
 
 /* --word-- (plik.txt, plik123 etc, ale nie plik/plik */
@@ -51,10 +52,11 @@ import java.util.function.Function;
 }
 
 /* escape \" */
-<STRING>"\\\"" {sb.append('\"');}
+<STRING>\\\\ {sb.append('\\');}
 
-/* escape \\ */
-<STRING>"\\\\" {sb.append('\\');}
+<STRING>\\\" {sb.append('"');}
+
+<STRING>\\n {sb.append('\n');}
 
 /* all but '"', '\' */
 <STRING>[^\"\\]+ {sb.append(yytext());}

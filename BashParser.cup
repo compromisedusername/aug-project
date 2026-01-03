@@ -1,5 +1,6 @@
 import java_cup.runtime.*;
 import java.util.*;
+import java.util.stream.*;
 
 
 
@@ -19,7 +20,11 @@ parser code {:
     }
 
     private String readFile(String name){
-      return files.getOrDefault(name, "");
+      if(!files.containsKey(name)){
+        System.err.println("No such file: " + name);
+        return "";
+      }
+      return files.get(name);
     }
 
 :};
@@ -38,10 +43,11 @@ action code {:
     final String name;
     final String arg;
     Command(String name, String arg){this.name = name; this.arg = arg;}
+    Command(String name){this.name = name; this.arg = null;}
   }
 
 :};
-terminal ECHO, CAT, WC;
+terminal ECHO, CAT, WC, LS;
 terminal SEMI, NEWLINE;
 terminal REDIR, REDIR_APPEND;
 
@@ -73,6 +79,8 @@ stmt ::=
         out = readFile(c.arg);
       }else if(c.name.equals("wc")){
         out = Integer.toString(countNewlines(readFile(c.arg))) + "\n";
+      }else if(c.name.equals("ls")){
+        out = files.keySet().stream().collect(Collectors.joining("\n")) + "\n";
       }else {
         throw new Error("Unknown command: " + c.name);
       }
@@ -105,6 +113,7 @@ command ::=
         ECHO arg:c {:RESULT = new Command("echo", c); :}
         | CAT arg:c {:RESULT = new Command("cat", c); :}
         | WC arg:c {:RESULT = new Command("wc", c); :}
+        | LS {: RESULT = new Command("ls"); :}
         ;
 
 arg ::=

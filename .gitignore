@@ -6,4 +6,4 @@
 !BashLexer.flex
 !java-cup-11b.jar
 !java-cup-11b-runtime.jar
-!bash-tests.txt
+!bash-test.*
