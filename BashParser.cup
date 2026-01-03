@@ -35,6 +35,7 @@ parser code {:
     }
 
     static private String runCommand(Command c, String input){
+    setStatus(0);
 
 switch(c.name){
     case "echo":
@@ -113,6 +114,35 @@ switch(c.name){
     Pipe(Command command, Instruction instruction){this.command = command; this.instruction = instruction;}
     public String run(String input){return runCommand(command, instruction.run(input));}
   }
+  static class AndOperator implements Instruction {
+    Instruction left;
+    Instruction right;
+    AndOperator(Instruction l, Instruction r){this.left = l; this.right = r;}
+
+    public String run(String input){
+      String leftOut = left.run(input);
+      Integer result = getStatus();
+      if(result == 0){
+      return leftOut + right.run(input);
+      }
+      return leftOut;
+    }
+  }
+  static class OrOperator implements Instruction {
+    Instruction left;
+    Instruction right;
+    OrOperator(Instruction l, Instruction r){this.left = l; this.right = r;}
+
+    public String run(String input){
+      String leftOut = left.run(input);
+      Integer result = getStatus();
+      if(result == 0){
+        return leftOut ;
+      }
+      return leftOut + right.run(input);
+
+    }
+  }
 
 :};
 
@@ -121,6 +151,7 @@ terminal GREP;
 terminal SEMI, NEWLINE;
 terminal REDIR, REDIR_APPEND;
 terminal PIPE;
+terminal AND,OR;
 
 
 terminal String WORD;
@@ -137,6 +168,10 @@ non terminal String arg;
 non terminal Object sep;
 non terminal Instruction instr;
 
+ precedence left AND;
+ precedence left OR;
+ precedence left PIPE;
+
 
 start with script;
 
@@ -147,15 +182,15 @@ script ::=
       ;
 
 instr ::= command:c {: RESULT = new Single(c); :}
-      |
-      instr:i PIPE command:c {: RESULT = new Pipe(c,i); :}
+      | instr:i PIPE command:c {: RESULT = new Pipe(c,i); :}
+      | instr:i1 AND instr:i2 {: RESULT = new AndOperator(i1,i2); :}
+      | instr:i1 OR instr:i2 {: RESULT = new OrOperator(i1,i2); :}
       ;
 
 
 stmt ::=
     instr:i redir:r sep
     {:
-    setStatus(0);
 
     String out = i.run("");
 

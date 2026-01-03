@@ -48,6 +48,9 @@ import java.util.function.Function;
 "|" {return new Symbol(sym.PIPE);}
 "grep" {return new Symbol(sym.GREP);}
 
+/* -- operators -- */
+"&&" {return new Symbol(sym.AND);}
+"||" {return new Symbol(sym.OR);}
 
 /* --word--  */
 [0-9A-Za-z._-]+ { return new Symbol(sym.WORD, yytext());}
