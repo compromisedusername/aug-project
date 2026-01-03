@@ -22,6 +22,7 @@ parser code {:
     private String readFile(String name){
       if(!files.containsKey(name)){
         System.err.println("No such file: " + name);
+        System.err.flush();
         return "";
       }
       return files.get(name);
@@ -41,9 +42,9 @@ action code {:
 
   static class Command {
     final String name;
-    final String arg;
-    Command(String name, String arg){this.name = name; this.arg = arg;}
-    Command(String name){this.name = name; this.arg = null;}
+    final ArrayList<String> args;
+    Command(String name, ArrayList<String> arg){this.name = name; this.args = arg;}
+    Command(String name){this.name = name; this.args = new ArrayList<String>();}
   }
 
 :};
@@ -58,27 +59,32 @@ non terminal Object script;
 non terminal Object stmt;
 non terminal Command command;
 non terminal Redir redir;
+non terminal ArrayList<String> args;
 non terminal String arg;
 non terminal Object sep;
-non terminal Object seps;
 
 start with script;
 
 script ::=
       script stmt
+      | script sep
       | /* empty */
       ;
 
 stmt ::=
-    command:c redir:r seps
+    command:c redir:r sep
     {:
-    String out;
+    String out = "";
       if(c.name.equals("echo")){
-        out = c.arg + "\n";
+      for(String arg: c.args)
+        out += arg + " " ;
+      out += "\n";
       }else if(c.name.equals("cat")){
-        out = readFile(c.arg);
+      for(String arg: c.args)
+        out += readFile(arg);
       }else if(c.name.equals("wc")){
-        out = Integer.toString(countNewlines(readFile(c.arg))) + "\n";
+      for(String arg: c.args)
+        out += Integer.toString(countNewlines(readFile(arg))) + "\n";
       }else if(c.name.equals("ls")){
         out = files.keySet().stream().collect(Collectors.joining("\n")) + "\n";
       }else {
@@ -89,14 +95,10 @@ stmt ::=
         writeFile(r.file, out, r.append);
       }else{
         System.out.print(out);
+        System.out.flush();
       }
-
     :};
 
-seps ::=
-    sep
-    | seps sep
-    ;
 
 sep ::=
     SEMI
@@ -110,12 +112,16 @@ redir ::=
     ;
 
 command ::=
-        ECHO arg:c {:RESULT = new Command("echo", c); :}
-        | CAT arg:c {:RESULT = new Command("cat", c); :}
-        | WC arg:c {:RESULT = new Command("wc", c); :}
+        ECHO args:a {:RESULT = new Command("echo", a); :}
+        | CAT args:a {:RESULT = new Command("cat", a); :}
+        | WC args:a {:RESULT = new Command("wc", a); :}
         | LS {: RESULT = new Command("ls"); :}
         ;
 
+args ::=
+     /* empty */ {: RESULT = new ArrayList<String>(); :}
+    | args:a arg:x {: a.add(x); RESULT = a; :}
+    ;
 arg ::=
     WORD:w {: RESULT = w; :}
     | STRING:s {: RESULT = s; :}
