@@ -12,6 +12,19 @@ import java.util.function.Function;
 
 %{
     StringBuilder sb = new StringBuilder();
+    private String unescapedWord(String s){
+    String u = "";
+      for(int i = 0 ; i < s.length(); i++){
+        char c = s.charAt(i);
+        if(c == '\\' && i + 1 < s.length() ){
+          u += s.charAt(i+1);
+          i++;
+        }else{
+        u += s.charAt(i);
+        }
+      }
+      return u;
+    }
 %}
 
 %x STRING
@@ -33,7 +46,7 @@ import java.util.function.Function;
 "ls" {return new Symbol(sym.LS);}
 
 
-/* --word-- (plik.txt, plik123 etc, ale nie plik/plik */
+/* --word--  */
 [0-9A-Za-z._-]+ { return new Symbol(sym.WORD, yytext());}
 
 /* --whitespaces -- */
@@ -43,6 +56,7 @@ import java.util.function.Function;
 
 /* STRING R1 */
 <YYINITIAL>\" {sb.setLength(0); yybegin(STRING);}
+<YYINITIAL>(\\[0-9A-Za-z._-]+)+ {return new Symbol(sym.WORD, unescapedWord(yytext())); }
 
 /* string end */
 
@@ -52,6 +66,7 @@ import java.util.function.Function;
 }
 
 /* escape \" */
+<STRING>\\[A-Za-z1-9.-]+ {sb.append(yytext());}
 <STRING>\\\\ {sb.append('\\');}
 
 <STRING>\\\" {sb.append('"');}
@@ -60,6 +75,10 @@ import java.util.function.Function;
 
 /* all but '"', '\' */
 <STRING>[^\"\\]+ {sb.append(yytext());}
+
+
+/* R2 */
+"$?" {return new Symbol(sym.LAST_STATUS_CODE);}
 
 
 

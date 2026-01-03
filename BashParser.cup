@@ -5,6 +5,11 @@ import java.util.stream.*;
 
 
 parser code {:
+    private Integer lastStatusCode = 0;
+    private void setStatus(int code){
+    lastStatusCode = code;
+    }
+    private int getStatus(){return lastStatusCode;}
     private final Map<String, String> files = new HashMap<>();
 
     private int countNewlines(String s){
@@ -22,6 +27,7 @@ parser code {:
     private String readFile(String name){
       if(!files.containsKey(name)){
         System.err.println("No such file: " + name);
+        setStatus(1);
         System.err.flush();
         return "";
       }
@@ -52,8 +58,11 @@ terminal ECHO, CAT, WC, LS;
 terminal SEMI, NEWLINE;
 terminal REDIR, REDIR_APPEND;
 
+
 terminal String WORD;
 terminal String STRING;
+
+terminal Integer LAST_STATUS_CODE;
 
 non terminal Object script;
 non terminal Object stmt;
@@ -74,6 +83,8 @@ script ::=
 stmt ::=
     command:c redir:r sep
     {:
+    setStatus(0);
+
     String out = "";
       if(c.name.equals("echo")){
       for(String arg: c.args)
@@ -90,6 +101,7 @@ stmt ::=
       }else {
         throw new Error("Unknown command: " + c.name);
       }
+
 
       if(r.enabled){
         writeFile(r.file, out, r.append);
@@ -112,7 +124,7 @@ redir ::=
     ;
 
 command ::=
-        ECHO args:a {:RESULT = new Command("echo", a); :}
+        ECHO args:a  {:RESULT = new Command("echo", a); :}
         | CAT args:a {:RESULT = new Command("cat", a); :}
         | WC args:a {:RESULT = new Command("wc", a); :}
         | LS {: RESULT = new Command("ls"); :}
@@ -125,6 +137,7 @@ args ::=
 arg ::=
     WORD:w {: RESULT = w; :}
     | STRING:s {: RESULT = s; :}
+    | LAST_STATUS_CODE:lsc {: RESULT = Integer.toString(getStatus()); :}
     ;
 
 
