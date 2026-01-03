@@ -28,6 +28,8 @@ import java.util.function.Function;
 %}
 
 %x STRING
+%x AFTER_ASSIGN
+%x AFTER_ERROR
 
 %%
 
@@ -51,12 +53,53 @@ import java.util.function.Function;
 /* -- operators -- */
 "&&" {return new Symbol(sym.AND);}
 "||" {return new Symbol(sym.OR);}
+"=" {return new Symbol(sym.ASSIGN);}
+
+<YYINITIAL>[a-zA-Z1-9]+[._-]*= {
+  String t = yytext();
+  String name = t.substring(0, t.length()-1);
+  yybegin(AFTER_ASSIGN);
+  return new Symbol(sym.ASSIGN, name);
+}
+
+\$[a-zA-Z1-9]+[._-]* {
+  String t = yytext();
+  String name = t.substring(1, t.length());
+  return new Symbol(sym.VAR, name);
+}
 
 /* --word--  */
 [0-9A-Za-z._-]+ { return new Symbol(sym.WORD, yytext());}
 
 /* --whitespaces -- */
 [ \t\r\f]+ { /* empty */}
+
+
+<AFTER_ERROR>[^;\n]+ { /* empty */ }
+<AFTER_ERROR>";" {yybegin(YYINITIAL); return new Symbol(sym.SEMI);}
+<AFTER_ERROR>\n {yybegin(YYINITIAL); return new Symbol(sym.SEMI);}
+
+<AFTER_ASSIGN>[ \t\r\f]+ {
+  yybegin(AFTER_ERROR);
+System.err.println("Error: whitespace after assign!");
+  return new Symbol(sym.ERROR);
+}
+<AFTER_ASSIGN>\" {sb.setLength(0); yybegin(STRING);}
+<AFTER_ASSIGN>(\\[0-9A-Za-z._-]+)+ {
+  yybegin(YYINITIAL);
+return new Symbol(sym.WORD, unescapedWord(yytext())); }
+<AFTER_ASSIGN>"$?" {
+  yybegin(YYINITIAL);
+return new Symbol(sym.LAST_STATUS_CODE);}
+<AFTER_ASSIGN>[0-9A-Za-z._-]+ {
+  yybegin(YYINITIAL);
+return new Symbol(sym.WORD, yytext());}
+<AFTER_ASSIGN>\$[a-zA-Z1-9]+[._-]* {
+  yybegin(YYINITIAL);
+  String t = yytext();
+  String name = t.substring(1, t.length());
+  return new Symbol(sym.VAR, name);
+}
 
 
 
@@ -79,12 +122,15 @@ import java.util.function.Function;
 <STRING>\\\" {sb.append('"');}
 
 
+
 /* all but '"', '\' */
 <STRING>[^\"\\]+ {sb.append(yytext());}
 
 
 /* R2 */
 "$?" {return new Symbol(sym.LAST_STATUS_CODE);}
+
+
 
 
 

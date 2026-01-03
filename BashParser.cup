@@ -5,12 +5,23 @@ import java.util.stream.*;
 
 
 parser code {:
+
+    static private final Map<String, String> vars = new HashMap<>();
+      static private  String getVar(String name){
+    return vars.getOrDefault(name, "");
+    }
+    static private void setVar(String name, String value){
+      vars.put(name, value);
+    }
+
+    static private final Map<String, String> files = new HashMap<>();
+
+
     static private Integer lastStatusCode = 0;
     static private void setStatus(int code){
     lastStatusCode = code;
     }
     static private int getStatus(){return lastStatusCode;}
-    static private final Map<String, String> files = new HashMap<>();
 
     static private int countNewlines(String s){
       int c = 0;
@@ -175,6 +186,9 @@ terminal SEMI, NEWLINE;
 terminal REDIR, REDIR_APPEND;
 terminal PIPE;
 terminal AND,OR;
+terminal String ASSIGN;
+terminal String VAR;
+terminal ERROR;
 
 
 terminal String WORD;
@@ -229,7 +243,13 @@ instr ::= cond:c {: RESULT = c; :}
 
 
 stmt ::=
-      instr:i sep
+    ASSIGN:name ERROR sep {: setStatus(1); :}
+    |
+      ASSIGN:name arg:a sep {:
+        setStatus(0);
+        setVar(name,a);
+      :}
+    | instr:i sep
     {:
     String out = i.run("");
         System.out.print(out);
@@ -265,7 +285,9 @@ arg ::=
     WORD:w {: RESULT = w; :}
     | STRING:s {: RESULT = s; :}
     | LAST_STATUS_CODE:lsc {: RESULT = Integer.toString(getStatus()); :}
+    | VAR:v {: RESULT = getVar(v); :}
     ;
+
 
 
 
