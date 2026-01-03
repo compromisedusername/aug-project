@@ -1,0 +1,118 @@
+import java_cup.runtime.*;
+import java.util.*;
+
+
+
+parser code {:
+    private final Map<String, String> files = new HashMap<>();
+
+    private int countNewlines(String s){
+      int c = 0;
+      for (int i = 0 ; i < s.length(); i++){
+        if (s.charAt(i) == '\n') c++;
+      }
+      return c;
+    }
+    private void writeFile(String name, String content, boolean append){
+      if(append) files.put(name, files.getOrDefault(name, "") + content);
+     else files.put(name, content);
+    }
+
+    private String readFile(String name){
+      return files.getOrDefault(name, "");
+    }
+
+:};
+
+action code {:
+  static class Redir {
+    final boolean enabled;
+    final boolean append;
+    final String file;
+
+    Redir(){enabled = false; append = false; file = null;}
+    Redir(boolean append, String file){enabled = true; this.append = append; this.file = file;}
+  }
+
+  static class Command {
+    final String name;
+    final String arg;
+    Command(String name, String arg){this.name = name; this.arg = arg;}
+  }
+
+:};
+terminal ECHO, CAT, WC;
+terminal SEMI, NEWLINE;
+terminal REDIR, REDIR_APPEND;
+
+terminal String WORD;
+terminal String STRING;
+
+non terminal Object script;
+non terminal Object stmt;
+non terminal Command command;
+non terminal Redir redir;
+non terminal String arg;
+non terminal Object sep;
+non terminal Object seps;
+
+start with script;
+
+script ::=
+      script stmt
+      | /* empty */
+      ;
+
+stmt ::=
+    command:c redir:r seps
+    {:
+    String out;
+      if(c.name.equals("echo")){
+        out = c.arg + "\n";
+      }else if(c.name.equals("cat")){
+        out = readFile(c.arg);
+      }else if(c.name.equals("wc")){
+        out = Integer.toString(countNewlines(readFile(c.arg))) + "\n";
+      }else {
+        throw new Error("Unknown command: " + c.name);
+      }
+
+      if(r.enabled){
+        writeFile(r.file, out, r.append);
+      }else{
+        System.out.print(out);
+      }
+
+    :};
+
+seps ::=
+    sep
+    | seps sep
+    ;
+
+sep ::=
+    SEMI
+    | NEWLINE
+    ;
+
+redir ::=
+    /* empty */ {: RESULT = new Redir(); :}
+    | REDIR arg:r {: RESULT = new Redir(false, r); :}
+    | REDIR_APPEND arg:r {: RESULT = new Redir(true, r); :}
+    ;
+
+command ::=
+        ECHO arg:c {:RESULT = new Command("echo", c); :}
+        | CAT arg:c {:RESULT = new Command("cat", c); :}
+        | WC arg:c {:RESULT = new Command("wc", c); :}
+        ;
+
+arg ::=
+    WORD:w {: RESULT = w; :}
+    | STRING:s {: RESULT = s; :}
+    ;
+
+
+
+
+
