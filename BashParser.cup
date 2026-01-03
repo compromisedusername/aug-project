@@ -101,8 +101,6 @@ stmt ::=
       }else {
         throw new Error("Unknown command: " + c.name);
       }
-
-
       if(r.enabled){
         writeFile(r.file, out, r.append);
       }else{
