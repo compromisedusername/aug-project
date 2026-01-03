@@ -81,7 +81,7 @@ switch(c.name){
 
   throw new Error("Unknown command: " + c.name);
 
-    }
+  }
 
 
   static class Redir {
@@ -123,11 +123,33 @@ switch(c.name){
       String leftOut = left.run(input);
       Integer result = getStatus();
       if(result == 0){
-      return leftOut + right.run(input);
+      return leftOut + right.run("");
       }
       return leftOut;
     }
   }
+
+static class WithRedir implements Instruction {
+  final Instruction inner;
+  final Redir redir;
+
+  WithRedir(Instruction inner, Redir redir){
+    this.inner = inner;
+    this.redir = redir;
+  }
+
+  public String run(String input){
+    String out = inner.run(input);
+
+    if(redir != null && redir.enabled){
+      writeFile(redir.file, out, redir.append);
+      return "";
+    }
+    return out;
+  }
+
+}
+
   static class OrOperator implements Instruction {
     Instruction left;
     Instruction right;
@@ -139,10 +161,11 @@ switch(c.name){
       if(result == 0){
         return leftOut ;
       }
-      return leftOut + right.run(input);
+      return leftOut + right.run("");
 
     }
-  }
+
+}
 
 :};
 
@@ -166,41 +189,53 @@ non terminal Redir redir;
 non terminal ArrayList<String> args;
 non terminal String arg;
 non terminal Object sep;
-non terminal Instruction instr;
 
- precedence left AND;
- precedence left OR;
- precedence left PIPE;
+non terminal Instruction instr;
+non terminal Instruction cond;
+non terminal Instruction pipeline;
+non terminal Instruction redir_instr;
+
+
+precedence left OR;
+precedence left AND;
 
 
 start with script;
 
 script ::=
-      script stmt
+        script stmt
       | script sep
       | /* empty */
       ;
 
-instr ::= command:c {: RESULT = new Single(c); :}
-      | instr:i PIPE command:c {: RESULT = new Pipe(c,i); :}
-      | instr:i1 AND instr:i2 {: RESULT = new AndOperator(i1,i2); :}
-      | instr:i1 OR instr:i2 {: RESULT = new OrOperator(i1,i2); :}
+pipeline ::=
+        command:c {: RESULT = new Single(c); :}
+      | pipeline:i PIPE command:c {: RESULT = new Pipe(c,i); :}
+      ;
+
+redir_instr ::=
+        pipeline:p {: RESULT = p; :}
+      | pipeline:p redir:r {: RESULT = new WithRedir(p,r); :}
+      ;
+
+cond ::=
+       redir_instr:r {: RESULT = r; :}
+      | cond:i AND redir_instr:r {: RESULT = new AndOperator(i,r); :}
+      | cond:i OR redir_instr:r {: RESULT = new OrOperator(i,r); :}
+      ;
+
+instr ::= cond:c {: RESULT = c; :}
       ;
 
 
 stmt ::=
-    instr:i redir:r sep
+      instr:i sep
     {:
-
     String out = i.run("");
-
-      if(r.enabled){
-        writeFile(r.file, out, r.append);
-      }else{
         System.out.print(out);
         System.out.flush();
-      }
-    :};
+    :}
+    ;
 
 
 sep ::=
@@ -209,8 +244,7 @@ sep ::=
     ;
 
 redir ::=
-    /* empty */ {: RESULT = new Redir(); :}
-    | REDIR arg:r {: RESULT = new Redir(false, r); :}
+     REDIR arg:r {: RESULT = new Redir(false, r); :}
     | REDIR_APPEND arg:r {: RESULT = new Redir(true, r); :}
     ;
 
