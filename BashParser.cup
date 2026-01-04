@@ -45,25 +45,34 @@ parser code {:
       return files.get(name);
     }
 
+    static private ArrayList<String> evalArgs(ArrayList<Arg> args){
+    ArrayList<String> out = new ArrayList<String>();
+      for(Arg a : args){
+        out.add(a.eval());
+      }
+      return out;
+    }
+
     static private String runCommand(Command c, String input){
+    ArrayList<String> argsEvaled = evalArgs(c.args);
     setStatus(0);
 
 switch(c.name){
     case "echo":
-      return String.join(" ", c.args) + "\n";
+      return String.join(" ", argsEvaled) + "\n";
 
     case "cat": {
       StringBuilder out = new StringBuilder();
-      for(String a: c.args) out.append(readFile(a));
+      for(String a: argsEvaled) out.append(readFile(a));
       return out.toString();
     }
 
     case "wc": {
-      if(c.args.isEmpty()){
+      if(argsEvaled.isEmpty()){
         return Integer.toString(countNewlines(input)) + "\n";
       } else {
         StringBuilder out = new StringBuilder();
-        for(String a: c.args){
+        for(String a: argsEvaled){
           out.append(Integer.toString(countNewlines(readFile(a)))).append("\n");
         }
         return out.toString();
@@ -71,13 +80,13 @@ switch(c.name){
     }
 
     case "grep": {
-      if(c.args.size() != 1){
+      if(argsEvaled.size() != 1){
         System.err.println("grep: expected 1 argument");
         setStatus(2);
         System.err.flush();
         return "";
       }
-      String pat = c.args.get(0);
+      String pat = argsEvaled.get(0);
       StringBuilder out = new StringBuilder();
       String[] lines = input.split("\n", -1);
       for(String line: lines){
@@ -95,20 +104,44 @@ switch(c.name){
   }
 
 
+
+  static interface Arg{
+     String eval();
+  }
+  static class LitArg implements Arg{
+    String val;
+    LitArg(String val){this.val = val;}
+    public String eval(){
+    return this.val;
+    }
+  }
+  static class VarArg implements Arg{
+    String name;
+    VarArg(String name){
+      this.name = name;
+    }
+    public String eval(){
+    return getVar(this.name);
+    }
+
+  }
+
   static class Redir {
     final boolean enabled;
     final boolean append;
-    final String file;
+    final Arg file;
 
     Redir(){enabled = false; append = false; file = null;}
-    Redir(boolean append, String file){enabled = true; this.append = append; this.file = file;}
+    Redir(boolean append, Arg file){enabled = true; this.append = append; this.file = file;}
   }
+
+
 
   static class Command {
     final String name;
-    final ArrayList<String> args;
-    Command(String name, ArrayList<String> arg){this.name = name; this.args = arg;}
-    Command(String name){this.name = name; this.args = new ArrayList<String>();}
+    final ArrayList<Arg> args;
+    Command(String name, ArrayList<Arg> arg){this.name = name; this.args = arg;}
+    Command(String name){this.name = name; this.args = new ArrayList<Arg>();}
   }
 
   static interface Statement{
@@ -131,23 +164,23 @@ switch(c.name){
   }
   static class AssignStatement implements Statement{
   final String name;
-  final String value;
-  AssignStatement(String name, String value){this.name = name; this.value = value;}
+  final Arg value;
+  AssignStatement(String name, Arg value){this.name = name; this.value = value;}
   public void exec(){
   setStatus(0);
-  vars.put(name, value);
+  vars.put(name, value.eval());
   }
   }
   static class ForStatement implements Statement{
   final String varName;
-  final ArrayList<String> items;
+  final ArrayList<Arg> items;
   final ArrayList<Statement> body;
-  ForStatement(String varName, ArrayList<String> items, ArrayList<Statement> body){
+  ForStatement(String varName, ArrayList<Arg> items, ArrayList<Statement> body){
   this.varName = varName;this.items=items;this.body=body;
   }
   public void exec(){
-  for(String it: items){
-    vars.put(varName, it);
+  for(Arg it: items){
+    vars.put(varName, it.eval());
       for(Statement s: body){
         s.exec();
       }
@@ -198,7 +231,7 @@ static class WithRedir implements Instruction {
     String out = inner.run(input);
 
     if(redir != null && redir.enabled){
-      writeFile(redir.file, out, redir.append);
+      writeFile(redir.file.eval(), out, redir.append);
       return "";
     }
     return out;
@@ -248,8 +281,8 @@ terminal Integer LAST_STATUS_CODE;
 non terminal ArrayList<Statement> script;
 non terminal Command command;
 non terminal Redir redir;
-non terminal ArrayList<String> args;
-non terminal String arg;
+non terminal ArrayList<Arg> args;
+non terminal Arg arg;
 non terminal Object sep;
 
 non terminal Instruction instr;
@@ -326,15 +359,15 @@ command ::=
         ;
 
 args ::=
-     /* empty */ {: RESULT = new ArrayList<String>(); :}
+     /* empty */ {: RESULT = new ArrayList<Arg>(); :}
     | args:a arg:x {: a.add(x); RESULT = a; :}
     ;
 
 arg ::=
-    WORD:w {: RESULT = w; :}
-    | STRING:s {: RESULT = s; :}
-    | LAST_STATUS_CODE:lsc {: RESULT = Integer.toString(getStatus()); :}
-    | VAR:v {: RESULT = getVar(v); :}
+    WORD:w {: RESULT = new LitArg(w); :}
+    | STRING:s {: RESULT = new LitArg(s); :}
+    | LAST_STATUS_CODE:lsc {: RESULT = new LitArg(Integer.toString(getStatus())); :}
+    | VAR:v {: RESULT = new VarArg(v); :}
     ;
 
 
