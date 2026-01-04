@@ -30,12 +30,13 @@ import java.util.function.Function;
 %x STRING
 %x AFTER_ASSIGN
 %x AFTER_ERROR
+%x AFTER_FOR
 
 %%
 
 /* -- separators -- */
 ";" {return new Symbol(sym.SEMI);}
-"\n" {return new Symbol(sym.NEWLINE);}
+\r?\n {return new Symbol(sym.NEWLINE);}
 
 /* -- redirs -- */
 ">>" {return new Symbol(sym.REDIR_APPEND);}
@@ -54,6 +55,14 @@ import java.util.function.Function;
 "&&" {return new Symbol(sym.AND);}
 "||" {return new Symbol(sym.OR);}
 "=" {return new Symbol(sym.ASSIGN);}
+
+"for" {return new Symbol(sym.FOR);}
+"do" {return new Symbol(sym.DO);}
+"done" {return new Symbol(sym.DONE);}
+"in" {return new Symbol(sym.IN);}
+
+
+
 
 <YYINITIAL>[a-zA-Z1-9]+[._-]*= {
   String t = yytext();

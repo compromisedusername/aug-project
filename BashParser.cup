@@ -111,6 +111,51 @@ switch(c.name){
     Command(String name){this.name = name; this.args = new ArrayList<String>();}
   }
 
+  static interface Statement{
+    void exec();
+  }
+
+  static class EmptyStatement implements Statement{
+    public void exec(){;};
+
+  }
+
+  static class ExecStatement implements Statement{
+   final Instruction instr;
+   ExecStatement(Instruction instr){this.instr = instr;}
+   public void exec(){
+     String out = instr.run("");
+     System.out.print(out);
+     System.out.flush();
+    }
+  }
+  static class AssignStatement implements Statement{
+  final String name;
+  final String value;
+  AssignStatement(String name, String value){this.name = name; this.value = value;}
+  public void exec(){
+  setStatus(0);
+  vars.put(name, value);
+  }
+  }
+  static class ForStatement implements Statement{
+  final String varName;
+  final ArrayList<String> items;
+  final ArrayList<Statement> body;
+  ForStatement(String varName, ArrayList<String> items, ArrayList<Statement> body){
+  this.varName = varName;this.items=items;this.body=body;
+  }
+  public void exec(){
+  for(String it: items){
+    vars.put(varName, it);
+      for(Statement s: body){
+        s.exec();
+      }
+  }
+  }
+  }
+
+
   static interface Instruction  {
      String run(String input);
   }
@@ -184,6 +229,10 @@ terminal ECHO, CAT, WC, LS;
 terminal GREP;
 terminal SEMI, NEWLINE;
 terminal REDIR, REDIR_APPEND;
+terminal IN;
+terminal FOR;
+terminal DO;
+terminal DONE;
 terminal PIPE;
 terminal AND,OR;
 terminal String ASSIGN;
@@ -196,8 +245,7 @@ terminal String STRING;
 
 terminal Integer LAST_STATUS_CODE;
 
-non terminal Object script;
-non terminal Object stmt;
+non terminal ArrayList<Statement> script;
 non terminal Command command;
 non terminal Redir redir;
 non terminal ArrayList<String> args;
@@ -208,6 +256,9 @@ non terminal Instruction instr;
 non terminal Instruction cond;
 non terminal Instruction pipeline;
 non terminal Instruction redir_instr;
+non terminal ArrayList<Statement> block;
+non terminal Statement stmt;
+non terminal ArrayList<String> for_args;
 
 
 precedence left OR;
@@ -217,9 +268,9 @@ precedence left AND;
 start with script;
 
 script ::=
-        script stmt
-      | script sep
-      | /* empty */
+        script:s stmt:st {: s.add(st); RESULT = s; :}
+      | script:s sep {: RESULT = s; :}
+      | /* empty */ {: RESULT = new ArrayList<Statement>(); :}
       ;
 
 pipeline ::=
@@ -238,23 +289,21 @@ cond ::=
       | cond:i OR redir_instr:r {: RESULT = new OrOperator(i,r); :}
       ;
 
-instr ::= cond:c {: RESULT = c; :}
+instr ::=
+        cond:c {: RESULT = c; :}
       ;
 
+block ::=
+        block:b stmt:s {: b.add(s); RESULT = b; :}
+        | block:b sep {: RESULT = b; :}
+        | /* empty */ {: RESULT = new ArrayList<Statement>(); :}
+        ;
 
 stmt ::=
-    ASSIGN:name ERROR sep {: setStatus(1); :}
-    |
-      ASSIGN:name arg:a sep {:
-        setStatus(0);
-        setVar(name,a);
-      :}
-    | instr:i sep
-    {:
-    String out = i.run("");
-        System.out.print(out);
-        System.out.flush();
-    :}
+    FOR WORD:w IN args:a sep DO block:b DONE sep {: RESULT = new ForStatement(w, a, b); :}
+    | ASSIGN:name ERROR sep {: setStatus(1); RESULT = new EmptyStatement(); :}
+    | ASSIGN:name arg:a sep {: RESULT = new AssignStatement(name, a); :}
+    | instr:i sep {: RESULT = new ExecStatement(i); :}
     ;
 
 
