@@ -273,6 +273,7 @@ terminal String VAR;
 terminal ERROR;
 
 
+
 terminal String WORD;
 terminal String STRING;
 
@@ -284,6 +285,7 @@ non terminal Redir redir;
 non terminal ArrayList<Arg> args;
 non terminal Arg arg;
 non terminal Object sep;
+non terminal Object seps;
 
 non terminal Instruction instr;
 non terminal Instruction cond;
@@ -296,6 +298,9 @@ non terminal ArrayList<String> for_args;
 
 precedence left OR;
 precedence left AND;
+
+precedence left SEMI;
+precedence left NEWLINE;
 
 
 start with script;
@@ -328,12 +333,12 @@ instr ::=
 
 block ::=
         block:b stmt:s {: b.add(s); RESULT = b; :}
-        | block:b sep {: RESULT = b; :}
+        | block:b seps {: RESULT = b; :}
         | /* empty */ {: RESULT = new ArrayList<Statement>(); :}
         ;
 
 stmt ::=
-    FOR WORD:w IN args:a sep DO block:b DONE sep {: RESULT = new ForStatement(w, a, b); :}
+    FOR WORD:w IN args:a seps DO block:b DONE sep {: RESULT = new ForStatement(w, a, b); :}
     | ASSIGN:name ERROR sep {: setStatus(1); RESULT = new EmptyStatement(); :}
     | ASSIGN:name arg:a sep {: RESULT = new AssignStatement(name, a); :}
     | instr:i sep {: RESULT = new ExecStatement(i); :}
@@ -341,8 +346,13 @@ stmt ::=
 
 
 sep ::=
-    SEMI
+      SEMI
     | NEWLINE
+    ;
+
+seps ::=
+       seps sep
+       | sep
     ;
 
 redir ::=

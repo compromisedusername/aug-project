@@ -11,6 +11,10 @@ import java.util.function.Function;
 %column
 
 %{
+    public int state(){
+      return yystate();
+    }
+
     StringBuilder sb = new StringBuilder();
     private String unescapedWord(String s){
     String u = "";
