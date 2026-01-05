@@ -67,6 +67,8 @@ import java.util.function.Function;
 
 
 
+"\$\(" {return new Symbol(sym.DOLLAR_LPAREN);}
+"\)" {return new Symbol(sym.RPAREN);}
 
 <YYINITIAL>[a-zA-Z1-9]+[._-]*= {
   String t = yytext();
@@ -101,12 +103,17 @@ System.err.println("Error: whitespace after assign!");
 <AFTER_ASSIGN>(\\[0-9A-Za-z._-]+)+ {
   yybegin(YYINITIAL);
 return new Symbol(sym.WORD, unescapedWord(yytext())); }
+<AFTER_ASSIGN>"\$\(" { yybegin(YYINITIAL); return new Symbol(sym.DOLLAR_LPAREN);}
+
+
 <AFTER_ASSIGN>"$?" {
   yybegin(YYINITIAL);
 return new Symbol(sym.LAST_STATUS_CODE);}
+
 <AFTER_ASSIGN>[0-9A-Za-z._-]+ {
   yybegin(YYINITIAL);
 return new Symbol(sym.WORD, yytext());}
+
 <AFTER_ASSIGN>\$[a-zA-Z1-9]+[._-]* {
   yybegin(YYINITIAL);
   String t = yytext();

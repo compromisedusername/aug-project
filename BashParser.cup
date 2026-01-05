@@ -48,7 +48,7 @@ parser code {:
     static private ArrayList<String> evalArgs(ArrayList<Arg> args){
     ArrayList<String> out = new ArrayList<String>();
       for(Arg a : args){
-        out.add(a.eval());
+        out.addAll(a.eval());
       }
       return out;
     }
@@ -106,13 +106,36 @@ switch(c.name){
 
 
   static interface Arg{
-     String eval();
+     ArrayList<String> eval();
   }
+
+static class SubstArg implements Arg{
+  ArrayList<Statement> script;
+  SubstArg(ArrayList<Statement> script){this.script = script;}
+
+  public ArrayList<String> eval(){
+  String out = "";
+      for(Statement s: script){
+        if(s instanceof ExecStatement es){
+            out += es.instr.run("");
+        }else{
+          s.exec();
+        }
+      }
+      if(out.isBlank()){return new ArrayList<String>();}
+      if(out.endsWith("\n")){
+        out = out.substring(0, out.length()-1) ;
+      }
+      return new ArrayList<>(List.of(out.trim().split("\\s+")));
+
+  }
+}
+
   static class LitArg implements Arg{
     String val;
     LitArg(String val){this.val = val;}
-    public String eval(){
-    return this.val;
+    public ArrayList<String> eval(){
+    return new ArrayList<>(List.of(this.val));
     }
   }
   static class VarArg implements Arg{
@@ -120,8 +143,8 @@ switch(c.name){
     VarArg(String name){
       this.name = name;
     }
-    public String eval(){
-    return getVar(this.name);
+    public ArrayList<String> eval(){
+    return new ArrayList<>(List.of(getVar(this.name)));
     }
 
   }
@@ -168,7 +191,8 @@ switch(c.name){
   AssignStatement(String name, Arg value){this.name = name; this.value = value;}
   public void exec(){
   setStatus(0);
-  vars.put(name, value.eval());
+  ArrayList<String> v = value.eval();
+  vars.put(name, v.isEmpty() ? "" : String.join(" ", v));
   }
   }
   static class ForStatement implements Statement{
@@ -180,10 +204,13 @@ switch(c.name){
   }
   public void exec(){
   for(Arg it: items){
-    vars.put(varName, it.eval());
-      for(Statement s: body){
-        s.exec();
+  for(String s: it.eval()){
+    vars.put(varName, s);
+      for(Statement st: body){
+        st.exec();
       }
+
+  }
   }
   }
   }
@@ -231,7 +258,9 @@ static class WithRedir implements Instruction {
     String out = inner.run(input);
 
     if(redir != null && redir.enabled){
-      writeFile(redir.file.eval(), out, redir.append);
+    ArrayList<String> names = redir.file.eval();
+    if(names.isEmpty()){setStatus(1); return "";}
+      writeFile(names.get(0), out, redir.append);
       return "";
     }
     return out;
@@ -272,6 +301,9 @@ terminal AND,OR;
 terminal REDIR, REDIR_APPEND;
 terminal String ASSIGN;
 
+terminal DOLLAR_LPAREN;
+terminal RPAREN;
+
 terminal ERROR;
 
 terminal String VAR;
@@ -279,6 +311,8 @@ terminal String WORD;
 terminal String STRING;
 
 terminal Integer LAST_STATUS_CODE;
+
+non terminal  ArrayList<Statement> subst;
 
 non terminal ArrayList<Statement> script;
 non terminal Command command;
@@ -295,6 +329,9 @@ non terminal Instruction redir_instr;
 non terminal ArrayList<Statement> block;
 non terminal Statement stmt;
 non terminal ArrayList<String> for_args;
+
+non terminal ArrayList<Statement> inner_script;
+non terminal Statement inner_stmt;
 
 
 precedence left OR;
@@ -346,6 +383,7 @@ stmt ::=
     ;
 
 
+
 sep ::=
       SEMI
     | NEWLINE
@@ -379,7 +417,26 @@ arg ::=
     | STRING:s {: RESULT = new LitArg(s); :}
     | LAST_STATUS_CODE:lsc {: RESULT = new LitArg(Integer.toString(getStatus())); :}
     | VAR:v {: RESULT = new VarArg(v); :}
+    | subst:s {: RESULT = new SubstArg(s); :}
     ;
+
+subst ::=
+    DOLLAR_LPAREN inner_script:s RPAREN {: RESULT = s;  :}
+    ;
+
+/* COPY FOR R8, WITHOUT SEP */
+inner_stmt ::=
+    FOR WORD:w IN args:a seps DO block:b DONE {: RESULT = new ForStatement(w, a, b); :}
+    | ASSIGN:name ERROR {: setStatus(1); RESULT = new EmptyStatement(); :}
+    | ASSIGN:name arg:a {: RESULT = new AssignStatement(name, a); :}
+    | instr:i  {: RESULT = new ExecStatement(i); :}
+    ;
+
+inner_script ::=
+        inner_script:s inner_stmt:st {: s.add(st); RESULT = s; :}
+      | inner_script:s seps {: RESULT = s; :}
+      | /* empty */ {: RESULT = new ArrayList<Statement>(); :}
+      ;
 
 
 
