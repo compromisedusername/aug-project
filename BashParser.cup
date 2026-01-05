@@ -258,22 +258,23 @@ static class WithRedir implements Instruction {
 
 :};
 
+terminal SEMI, NEWLINE;
+
 terminal ECHO, CAT, WC, LS;
 terminal GREP;
-terminal SEMI, NEWLINE;
-terminal REDIR, REDIR_APPEND;
+
 terminal IN;
 terminal FOR;
 terminal DO;
 terminal DONE;
 terminal PIPE;
 terminal AND,OR;
+terminal REDIR, REDIR_APPEND;
 terminal String ASSIGN;
-terminal String VAR;
+
 terminal ERROR;
 
-
-
+terminal String VAR;
 terminal String WORD;
 terminal String STRING;
 
