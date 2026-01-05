@@ -6,9 +6,11 @@ class BashMain {
   public static void main(String[] args) throws Exception {
     BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
     StringBuilder buf = new StringBuilder();
-    int forDepth = 0;
 
     while (true) {
+    int forDepth = 0;
+    int substDepth = 0;
+
       System.out.print(buf.length() == 0 ? "$ " : "> ");
       String line = br.readLine();
       if (line == null) break;
@@ -17,16 +19,18 @@ class BashMain {
       String lineWithNewLine = line + "\n";
       buf.append(lineWithNewLine);
 
-      Yylex probe = new Yylex(new StringReader(lineWithNewLine));
+      Yylex probe = new Yylex(new StringReader(buf.toString()));
       // check  in string for REPL
       while(true){
         Symbol t = probe.next_token();
         if(t.sym == sym.FOR) forDepth++;
         if(t.sym == sym.DONE) forDepth--;
+        if(t.sym == sym.DOLLAR_LPAREN) substDepth++;
+        if(t.sym == sym.RPAREN) substDepth--;
         if(t.sym == sym.EOF) break;
       }
       boolean inString = (probe.state() == Yylex.STRING) ;
-      if(inString || forDepth > 0){
+      if(inString || forDepth > 0 || substDepth > 0){
         continue;
       }
 

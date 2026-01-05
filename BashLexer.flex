@@ -135,6 +135,7 @@ return new Symbol(sym.WORD, yytext());}
 }
 
 <STRING>\\n {sb.append('\n');}
+
 /* escape \" */
 <STRING>\\[A-Za-z1-9.-] {sb.append(yytext());}
 <STRING>\\\\ {sb.append('\\');}
