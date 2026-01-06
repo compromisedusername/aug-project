@@ -1,14 +1,19 @@
 -BASE
+
 echo 1
--
+-e 1
+
 echo 1; echo 12; echo 34
--
+-e 1\n12\n34
+
 echo a ;echo ab;echo cd
-echo ef ; echo gh
--
+echo ef  ;  echo gh
+-e a\nab\ncd\nef\ngh
+
 echo ab > x; echo cd>x
 echo ef >> x; cat x
--
+-e cd\nef
+
 echo aaa > plik1.txt
 echo bbb >> plik2.txt
 echo ccc >> plik2.txt
@@ -16,19 +21,156 @@ cat plik1.txt
 cat plik2.txt
 wc plik1.txt
 wc plik2.txt
--
+-e aaa\nbbb\nccc
+
 echo a>x; echo b>>x; wc x
 wc x>y; wc y
--
+-e 2\n1
+
 echo x > x; cat x
+-e x
+
+
+
 -R1
-echo "a b c"
--
+
+echo "a b  c"
+-e a b  c
+
 echo "a\\\"b\""
--
+-e a\"b\"
+
 echo "Ala
 ma
 kota" > plik; cat plik
--
-echo x > "\"moj\" plik"
-cat "\"moj\" plik"
+-e Ala\nma\nkota
+
+echo x > "\"moj\" plik"; cat "\"moj\" plik"
+-e x
+
+-R2
+echo a>x; cat x; echo $?
+-e a\n0
+
+cat x; echo $?
+-e No file: x\n1
+
+echo abc > y; cat x >> y; cat y
+-e No file: x\nabc
+
+cat x; echo a; echo $?
+-e No file: x\na\n0
+
+-R3
+
+echo a b c
+-e a b c
+
+echo a b c >> x; echo d >> x; cat x
+-e a b c\nd
+
+echo a; echo; echo b
+-e a\n\nb
+
+
+-R4
+
+echo Automaty > x; echo i >> x; echo Gramatyki >> x; cat x | grep ma
+-e Automaty\nGramatyki
+
+echo abc|grep b
+-e abc
+
+echo aaa > x; echo b >> x; echo baca >> x; cat x | grep a
+-e aaa\nbaca
+
+echo aaa > x; echo b >> x; echo baca >> x; cat x|grep a|grep b|wc
+-e 1
+
+-R5
+
+cat x && echo Sukces
+-e No file: x
+
+cat x || echo Blad; echo $?
+-e No file: x\nBlad\n0
+
+echo a&&echo b
+-e a\nb
+
+echo a > x; cat x && cat y && cat x
+-e a\nNo file: y
+
+
+-R6
+
+a=x; echo $a
+-e x
+
+a=x; echo $a; a=y; echo $a
+-e x\ny
+
+echo 1; echo $a; echo $a; echo 2
+-e 1\n\n\n2
+
+a=x; b=$a; echo $b
+-e x
+
+a=x; echo a > $a; cat x
+-e a
+
+a= x
+-e NIESTETY, ALE a = a przerwie prace
+
+
+-R7
+
+for a in 1 2; do echo $a; done
+-e 1\n2
+
+for a in 1 2
+do echo $a
+done
+-e 1\n2
+
+echo 1 > x; echo 2 > y; for a in x y
+do echo $a; cat $a
+done
+-e x\n1\ny\n2
+
+a=10; echo $a; for a in 1 2; do echo $a; done; echo koniec; echo $a
+-e 10\n1\n2\nkoniec\n2
+
+b=111; c=222; for a in $b $c; do echo $a; done
+-e 111\n222
+
+
+-R8
+
+echo a > x; echo b >> x; cat x; echo $(cat x)
+-e a\nb\na b
+
+echo a > x; echo >> x; echo b >> x; cat x; echo $(cat x)
+-e a\n\nb\na b
+
+echo a > x; echo b >> x; echo $(cat x; wc x)
+-e a b 2
+
+echo $(echo a
+echo b)
+-e a b
+
+echo a > x; echo $(echo a
+cat z
+echo b)
+-e No file: z\na b
+
+echo a > x; echo b >> x; for c in $(cat x); do echo $c; done
+-e a\nb
+
+echo a > x; echo b >> x; for c in 10 $(cat x) 20; do echo $c; done
+-e 10\na\nb\n20
+
+a=10; for c in $(echo 1
+echo $a); do echo $c; done
+-e 1\n10
