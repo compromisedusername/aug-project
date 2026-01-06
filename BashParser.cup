@@ -393,7 +393,7 @@ block ::=
 
 stmt ::=
     FOR WORD:w IN args:a seps DO block:b DONE sep {: RESULT = new ForStatement(w, a, b); :}
-    | ASSIGN:name ERROR sep {: setStatus(1); RESULT = new EmptyStatement(); :}
+    | ASSIGN:name ERROR sep {: setStatus(1);  System.err.println("Error: whitespace after assign!"); RESULT = new EmptyStatement(); :}
     | ASSIGN:name arg:a sep {: RESULT = new AssignStatement(name, a); :}
     | instr:i sep {: RESULT = new ExecStatement(i); :}
     ;
@@ -444,7 +444,7 @@ subst ::=
 /* COPY FOR R8, WITHOUT SEP */
 inner_stmt ::=
     FOR WORD:w IN args:a seps DO block:b DONE {: RESULT = new ForStatement(w, a, b); :}
-    | ASSIGN:name ERROR {: setStatus(1); RESULT = new EmptyStatement(); :}
+    | ASSIGN:name ERROR {: setStatus(1); System.err.println("Error: whitespace after assign!"); RESULT = new EmptyStatement(); :}
     | ASSIGN:name arg:a {: RESULT = new AssignStatement(name, a); :}
     | instr:i  {: RESULT = new ExecStatement(i); :}
     ;

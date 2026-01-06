@@ -97,7 +97,6 @@ import java.util.function.Function;
 
 <AFTER_ASSIGN>[ \t\r\f]+ {
   yybegin(AFTER_ERROR);
-System.err.println("Error: whitespace after assign!");
   return new Symbol(sym.ERROR);
 }
 <AFTER_ASSIGN>\" {sb.setLength(0); yybegin(STRING);}

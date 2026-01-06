@@ -42,12 +42,11 @@ class BashMain {
         }else if(line.startsWith("-")) {
           prevTest = actualTest;
           actualTest = line;
-          if(actualTest != prevTest){
+          if(!actualTest.equals(prevTest)){
              counter = 1;
            }
           System.out.println("\n\n----------- TEST [ "+ actualTest +" NO." + counter++ +" ]-----------\n");
           System.out.println("\nACTUAL OUTPUT:\n");
-          line += "rmall\n";
           continue;
         }
 
