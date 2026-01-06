@@ -7,6 +7,7 @@ chmod +x ./jflexcup.bash
 ./jflexcup.bash
 `
 Od razu odpalą się wymagane testy, a następnie parser w trybie REPL.
+Proszę zignorować 'Removed' / 'Nothing to remove' na std out, wynika on z użycia komendy rmall, do czyszczenia zmiennych / plików przed każdym kolejnym testem.
 
 Jeśli nie posiada Pani jflex i cup w path, uruchomienie projektu wyglądać będzie w taki sposób:
 
