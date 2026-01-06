@@ -37,6 +37,7 @@ class BashMain {
           System.out.println("\nACTUAL OUTPUT:");
           if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') System.out.print("\n");
           counter++;
+          buf.append("rmall;");
           continue;
         }else if(line.startsWith("-")) {
           prevTest = actualTest;
@@ -46,6 +47,7 @@ class BashMain {
            }
           System.out.println("\n\n----------- TEST [ "+ actualTest +" NO." + counter++ +" ]-----------\n");
           System.out.println("\nACTUAL OUTPUT:\n");
+          line += "rmall\n";
           continue;
         }
 

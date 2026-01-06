@@ -21,7 +21,7 @@ cat plik1.txt
 cat plik2.txt
 wc plik1.txt
 wc plik2.txt
--e aaa\nbbb\nccc
+-e aaa\nbbb\nccc\n1\n2
 
 echo a>x; echo b>>x; wc x
 wc x>y; wc y

@@ -97,6 +97,20 @@ switch(c.name){
 
     case "ls":
       return files.keySet().stream().collect(Collectors.joining("\n")) + "\n";
+
+    case "rmall":{
+      String removed = "";
+      for (String key : files.keySet()){
+        removed += key + " ";
+      }
+      for (String key : vars.keySet()) {
+        removed += key + " ";
+      }
+      vars.clear();
+      files.clear();
+      return (removed.isBlank() ? ("Nothing to remove.") : ("Removed: " + removed)) + "\n";
+    }
+
   }
 
   throw new Error("Unknown command: " + c.name);
@@ -291,6 +305,7 @@ terminal SEMI, NEWLINE;
 
 terminal ECHO, CAT, WC, LS;
 terminal GREP;
+terminal RMALL;
 
 terminal IN;
 terminal FOR;
@@ -405,6 +420,7 @@ command ::=
         | CAT args:a {:RESULT = new Command("cat", a); :}
         | WC args:a {:RESULT = new Command("wc", a); :}
         | LS {: RESULT = new Command("ls"); :}
+        | RMALL {: RESULT = new Command("rmall"); :}
         | GREP args:a {: RESULT = new Command("grep", a); :}
         ;
 

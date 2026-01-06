@@ -48,6 +48,7 @@ import java.util.function.Function;
 
 /* -- commands -- */
 "echo" {return new Symbol(sym.ECHO);}
+"rmall" {return new Symbol(sym.RMALL);}
 "cat" {return new Symbol(sym.CAT);}
 "wc" {return new Symbol(sym.WC);}
 "ls" {return new Symbol(sym.LS);}
