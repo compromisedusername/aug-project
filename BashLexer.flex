@@ -110,7 +110,7 @@ return new Symbol(sym.WORD, unescapedWord(yytext())); }
   yybegin(YYINITIAL);
 return new Symbol(sym.LAST_STATUS_CODE);}
 
-<AFTER_ASSIGN>[0-9A-Za-z._-]+ {
+<AFTER_ASSIGN>[[0-9A-Za-z._-]+[\=]*]+ {
   yybegin(YYINITIAL);
 return new Symbol(sym.WORD, yytext());}
 

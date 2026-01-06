@@ -1,20 +1,91 @@
+Komendy są wykonywane w pamięci, pozwoliłem dodać sobie dwie od siebie w celach testowych, wszystkie pliki i zmienne są reprezentowane przez Mape<String,String>
+
+By odpalić program wystarczy wpisać w root projektu, jednakże w path należy mieć jflex i cup.
+
+`
+chmod +x ./jflexcup.bash
+./jflexcup.bash
+`
+Od razu odpalą się wymagane testy, a następnie parser w trybie REPL.
+
+Jeśli nie posiada Pani jflex i cup w path, uruchomienie projektu wyglądać będzie w taki sposób:
+
+`
+java -jar java-cup-11b.jar BashParser.cup
+jflex BashLexer.flex
+javac -cp .:./java-cup-11b.jar *.java
+java -cp .:java-cup-11b-runtime.jar BashMain "bash-tests.txt"
+
+`
+
+Opis do "Do przemyślenia"
+
 [BASE]
-echo 1 >x >y
-echo 1 > x; cat x >> x; cat x
+echo 1 >x >y - niestety > operator u mnie tak nie działa, łatwiej było mi przyjąć, że przekierowanie możemy zrobić do jednego pliku, głównie przez że zawsze myślałem że tak jest, szczerze mówiąc nie spodziewałem się tego.
+echo 1 > x; cat x >> x; cat x -> tutaj po prostu wczytuję ten plik i dopisuje go do siebie samego, nie sprawdzam jak w bashu tego czy input jest outputem. Tak było mi łatwiej.
 echo 1 ; ; ; echo 2
 echo 1
 echo 2
+-> wypisuje i separatory redukuję.
+
 [R1]
+Co zrobić, gdy w skrypcie pojawi się "\a", wypisuję jako \a, a gdyby było bez cudzysłowiów, wypisuję jako a
+
+[R2]
+cat x > y; cat y
+echo abc > y; cat x > y; cat y
+
+w takich przypadkach, gdy cat odczyta plika który nie istnieje, jego output zawsze będzie wynosić "". Tak jak to jest w bashu. Jesli x nie istniało, i zrobimy > na y, to y będzie puste.
 
 [R3]
+echo a > x; echo > x; echo b >> x; echo >> x; echo c >> x
+cat x
+
+echo bez argumentów wypisuje znak nowej linii, także ta instrukcja wykona się bez problemów i wypiszuje \nb\nc
 
 [R4]
+1) echo a; echo b | grep b (jest to pytanie o priorytet operatorów) -> zachowałem zgodność tak jak jest w bashu, przez gramatyke którą zdefiniowałem nie da się zrobić pipeline z takiego echo między którymi stoi średnik.
+2) grep x (samo grep – "nienakarmione" danymi wejściowymi) - uprościłem sobie, taki grep po prostu niczego nie wypisze.
+3) echo a | echo b - wypisze sie tego b, ponieważ a zostanie przekazane jako input dla echo, który inputu nie przyjmuje. - zgodność jak w bashu.
+4) echo a > x | grep a - u mnie nie będzie działać, parser przerwie prace - tak było mi łatwiej.
+
+5) echo a > x
+cat x | grep a >> x
+cat x - w x będą dwa a, tak jak bashu.
+
 
 [R5]
+1) cat x && echo a; echo b -> przez gramatyke zdefniowaną przeze mnie, wykona się to jak w bashu. && jest częścią cond, a cond instr, a instr stmt, gdzie dopiero instr sa oddzielona sep takimi jak ; czy \n.
+2) cat x && cat x || echo a -> zgodnosc z bashem, && jest wyzej w hierarchii niz ||
+3) echo a || echo a && cat x -> zgodnosc z bashem, && wynizej niz ||
+4) echo a || echo b > x
+echo c
+cat x -> zgodnosc z bashem, wynika to z gramatyki tzn. > jest redir_istr, a || laczy dwie redir_instr.
+5) (jeśli rozwiązujesz też R4) echo a && echo b | wc -> zgodnosc jak w bashu. Wynika to rowniez z gramatyki, pipeline (echo b) PIPE command (wc) zwija sie do pipeline i naturalnie grupuje (echo a) && (echo b | wc), bo gramatyka nie pozwala na to, by cond zostal "ZPIPEowany"
+6) (jeśli rozwiązujesz też R4) echo a; echo b | wc && grep a | wc
+
+według mojej gramatyki, pogrupowanie będzie wyglądać tak:
+echo a;
+(echo b | wc) && (grep a | wc)
+co doprowadzi do wypisania a, potem 1 a następnie grep da output "", co wc da 0.
 
 [R6]
+1) a=x > y -> nielegalne u mnie, tak było mi łatwiej, w bashu co prawda to działa, ale nie spodziewałem się tego
+2) a=b=x u mnie było to z początku nielegalne, jednakże poprawiłem to zmieniając regexa.
+3) a=x; a=$a -> dziala bez problemow. Przezx to ze VAR zwija sie do arg, a samo przypisanie odbywa sie w stmt jako | ASSIGN:name arg: a
+4) a=x; b=$a; a=$b -> to z tego samego powodu
+5) a=echo; b=abc; $a $b -> u mnie nie działa wypisywanie zmiennych bez echo. A a=echo i b=abc bez problemu.
 
 [R7]
+1) a=10; for a in $a 15 $a; do echo $a; a=20; done; echo $a -> u mnie zmienne sa globalne, ewaluowane po kolei, stad wynika output, a w bashu widocznie na poczatku. Tak bylo mi latwiej.
+2) a=for; $a b in 1 2; do echo $b; done -> u mnie nielegalne przez gramatyke. $a nie wypisze u mnie niczego, jest to nielegalne. Ale echo tez by niczego nie zmienilo. Zmienne nie wplywaja na tokenizacje.
 
 [R8]
+1) echo a > x; cat $(echo x) -> dziala zgodnie z bashem. Wynika to z gramatyki ktora zdefiniowalem. subst zwija się do arg, co zapewnia poprawne grupowanie. A samo subst jest wykonywane w runtime, a nie w czasie parsowania. W bashu $() subst jest wykonywane w kolejnej powłoce w której nie nadpisujemy poprzednich argumentów. Tak było mi łatwiej.
+2) a=10; echo $(a=15; echo $a); echo $a; -> z tego samego powodu co 1) , a zmienne są globalne.
+3) a=10; for c in $(a=15; echo $a); do echo $c; done; echo $a -> to samo co w 1), to wynika z tego że zmienne są globalne.
+4) (jeśli rozwiązujesz też R4)
+echo 10 > x; echo 20 >> x; cat x | echo $(wc; grep 1 | wc)
+u mnie $() nie przyjmuje argumentów, dlatego output to będzie 0 0
+
 
